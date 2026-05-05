@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Notes</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      padding: 20px;
+    }
+    .container {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      align-items: center;
+    }
+    button {
+      padding: 12px 30px;
+      font-size: 16px;
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    button:hover {
+      background-color: #45a049;
+    }
+    .overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.6);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+    .overlay.active {
+      display: flex;
+    }
+    .modal {
+      background-color: white;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+      max-width: 500px;
+      width: 100%;
+    }
+    .modal h2 {
+      margin-bottom: 15px;
+      color: #333;
+    }
+    .modal textarea {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-family: inherit;
+      font-size: 14px;
+      resize: vertical;
+      min-height: 150px;
+      margin-bottom: 15px;
+    }
+    .modal input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      margin-bottom: 15px;
+      font-size: 14px;
+    }
+    .modal-buttons {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+    .modal button {
+      padding: 10px 20px;
+      background-color: #007BFF;
+    }
+    .modal button:hover {
+      background-color: #0056b3;
+    }
+    .close-btn {
+      background-color: #dc3545;
+    }
+    .close-btn:hover {
+      background-color: #c82333;
+    }
+    #notesList {
+      max-height: 400px;
+      overflow-y: auto;
+      width: 100%;
+    }
+    .note-item {
+      background-color: #f9f9f9;
+      padding: 15px;
+      margin-bottom: 10px;
+      border-left: 4px solid #4CAF50;
+      border-radius: 5px;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+    }
+    .note-item h3 {
+      color: #333;
+      margin-bottom: 8px;
+      font-size: 16px;
+    }
+    .note-item p {
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 8px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .note-item small {
+      color: #999;
+      font-size: 12px;
+      display: block;
+      margin-bottom: 10px;
+    }
+    .note-item button {
+      padding: 6px 12px;
+      font-size: 12px;
+      background-color: #dc3545;
+    }
+    .note-item button:hover {
+      background-color: #c82333;
+    }
+    .empty-message {
+      text-align: center;
+      color: #999;
+      padding: 20px;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <button id="addNoteBtn">+ Add Note</button>
+    <button id="viewNotesBtn">📋 View All Notes</button>
+  </div>
+
+  <!-- Add/Edit Note Modal -->
+  <div class="overlay" id="noteOverlay">
+    <div class="modal">
+      <h2>Create a Note</h2>
+      <input type="text" id="noteTitle" placeholder="Note title...">
+      <textarea id="noteText" placeholder="Write your note here..."></textarea>
+      <div class="modal-buttons">
+        <button class="close-btn" id="closeNoteBtn">Cancel</button>
+        <button id="saveNoteBtn">Save Note</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- View Notes Modal -->
+  <div class="overlay" id="viewOverlay">
+    <div class="modal">
+      <h2>Your Notes</h2>
+      <div id="notesList"></div>
+      <div class="modal-buttons">
+        <button class="close-btn" id="closeViewBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const addNoteBtn = document.getElementById('addNoteBtn');
+    const viewNotesBtn = document.getElementById('viewNotesBtn');
+    const noteOverlay = document.getElementById('noteOverlay');
+    const viewOverlay = document.getElementById('viewOverlay');
+    const closeNoteBtn = document.getElementById('closeNoteBtn');
+    const closeViewBtn = document.getElementById('closeViewBtn');
+    const saveNoteBtn = document.getElementById('saveNoteBtn');
+    const noteTitle = document.getElementById('noteTitle');
+    const noteText = document.getElementById('noteText');
+    const notesList = document.getElementById('notesList');
+
+    // Load notes from localStorage
+    function getNotes() {
+      return JSON.parse(localStorage.getItem('myNotes') || '[]');
+    }
+
+    // Save notes to localStorage
+    function saveNotes(notes) {
+      localStorage.setItem('myNotes', JSON.stringify(notes));
+    }
+
+    // Open add note modal
+    addNoteBtn.addEventListener('click', () => {
+      noteTitle.value = '';
+      noteText.value = '';
+      noteOverlay.classList.add('active');
+    });
+
+    // Close add note modal
+    closeNoteBtn.addEventListener('click', () => {
+      noteOverlay.classList.remove('active');
+    });
+
+    // Save note
+    saveNoteBtn.addEventListener('click', () => {
+      const title = noteTitle.value.trim() || 'Untitled';
+      const text = noteText.value.trim();
+
+      if (text === '') {
+        return;
+      }
+
+      const notes = getNotes();
+      notes.push({
+        id: Date.now(),
+        title,
+        text,
+        date: new Date().toLocaleString()
+      });
+
+      saveNotes(notes);
+      noteOverlay.classList.remove('active');
+      noteTitle.value = '';
+      noteText.value = '';
+    });
+
+    // View notes
+    viewNotesBtn.addEventListener('click', () => {
+      const notes = getNotes();
+      notesList.innerHTML = '';
+
+      if (notes.length === 0) {
+        notesList.innerHTML = '<div class="empty-message">No notes yet. Create one!</div>';
+      } else {
+        notes.reverse().forEach(note => {
+          const noteDiv = document.createElement('div');
+          noteDiv.className = 'note-item';
+          noteDiv.innerHTML = `
+            <h3>${escapeHtml(note.title)}</h3>
+            <small>${note.date}</small>
+            <p>${escapeHtml(note.text)}</p>
+            <button onclick="deleteNote(${note.id})">Delete</button>
+          `;
+          notesList.appendChild(noteDiv);
+        });
+      }
+
+      viewOverlay.classList.add('active');
+    });
+
+    // Delete note
+    window.deleteNote = function(id) {
+      if (confirm('Delete this note?')) {
+        let notes = getNotes();
+        notes = notes.filter(note => note.id !== id);
+        saveNotes(notes);
+        viewNotesBtn.click();
+      }
+    };
+
+    // Close view modal
+    closeViewBtn.addEventListener('click', () => {
+      viewOverlay.classList.remove('active');
+    });
+
+    // Close modals on background click
+    noteOverlay.addEventListener('click', (e) => {
+      if (e.target === noteOverlay) {
+        noteOverlay.classList.remove('active');
+      }
+    });
+
+    viewOverlay.addEventListener('click', (e) => {
+      if (e.target === viewOverlay) {
+        viewOverlay.classList.remove('active');
+      }
+    });
+
+    // Escape HTML to prevent XSS
+    function escapeHtml(text) {
+      const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+      };
+      return text.replace(/[&<>"']/g, m => map[m]);
+    }
+  </script>
+</body>
+</html>
